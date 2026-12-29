@@ -1,5 +1,15 @@
 # ATOTO S8 ADB via Wi-Fi
 
+## ⬇️ Download the APK
+
+[![Download the APK](https://img.shields.io/badge/Download-APK%20v1.0.0--t3l1-brightgreen?style=for-the-badge&logo=android)](https://github.com/ycryga/fyt-wifi-adb-enabler/releases/download/v1.0.0-t3l1/fyt-wifi-adb-enabler.apk)
+
+**Direct link:** <https://github.com/ycryga/fyt-wifi-adb-enabler/releases/download/v1.0.0-t3l1/fyt-wifi-adb-enabler.apk>
+
+Sideload it, open **"ATOTO Wi-Fi ADB"**, and read the **FOUND / NOT FOUND** line. This is an unofficial build for Allwinner T3L / Android 8.1 head units — see [BUILD-NOTES.md](BUILD-NOTES.md).
+
+---
+
 [![Android build](https://github.com/lrehmann/atoto-adb-via-wifi/actions/workflows/android.yml/badge.svg)](https://github.com/lrehmann/atoto-adb-via-wifi/actions/workflows/android.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
