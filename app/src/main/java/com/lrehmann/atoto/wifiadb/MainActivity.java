@@ -106,6 +106,10 @@ public final class MainActivity extends Activity {
         persistentButton.setOnClickListener(v -> confirmPersistentEnable());
         addWithTopMargin(root, persistentButton, 8);
 
+        Button setpropButton = actionButton("ENABLE VIA SETPROP (ENG / TEST-KEYS BUILD)");
+        setpropButton.setOnClickListener(v -> runSetpropEnable());
+        addWithTopMargin(root, setpropButton, 8);
+
         temporaryButton = actionButton("ENABLE FOR THIS BOOT ONLY");
         temporaryButton.setOnClickListener(v -> runRequest(false, false));
         addWithTopMargin(root, temporaryButton, 8);
@@ -203,6 +207,56 @@ public final class MainActivity extends Activity {
             controller.enablePersistent(listener);
         } else {
             controller.enableTemporary(listener);
+        }
+    }
+
+    // Direct property route for -eng / test-keys firmware where the FYT vendor
+    // service is absent but app-level setprop is permitted (permissive SELinux).
+    private void runSetpropEnable() {
+        statusText.setText("setprop service.adb.tcp.port 5555; ctl.restart adbd ...");
+        statusExecutor.execute(() -> {
+            String r1 = execCommand("/system/bin/setprop", "service.adb.tcp.port",
+                    Integer.toString(ADB_PORT));
+            String r2 = execCommand("/system/bin/setprop", "ctl.restart", "adbd");
+            String port = readAndroidProperty("service.adb.tcp.port");
+            String address = findPreferredIpv4Address();
+            boolean ok = Integer.toString(ADB_PORT).equals(port);
+            String msg = ok
+                    ? "ADB TCP port is now " + ADB_PORT + ". On the computer run: adb connect "
+                        + emptyFallback(address, "<unit IP>") + ":" + ADB_PORT
+                        + "  (eng/test-keys: usually no RSA prompt)."
+                    : "setprop did not stick (port=" + emptyFallback(port, "empty")
+                        + "). This firmware blocks app-level setprop."
+                        + (TextUtils.isEmpty(r1) ? "" : " [port: " + r1 + "]")
+                        + (TextUtils.isEmpty(r2) ? "" : " [restart: " + r2 + "]");
+            runOnUiThread(() -> {
+                statusText.setText(msg);
+                refreshStatus();
+            });
+        });
+    }
+
+    private static String execCommand(String... command) {
+        Process process = null;
+        try {
+            process = new ProcessBuilder(command).redirectErrorStream(true).start();
+            StringBuilder output = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(process.getInputStream()))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    output.append(line).append(' ');
+                }
+            }
+            process.waitFor();
+            return output.toString().trim();
+        } catch (Exception error) {
+            return error.getClass().getSimpleName()
+                    + (error.getMessage() == null ? "" : ": " + error.getMessage());
+        } finally {
+            if (process != null) {
+                process.destroy();
+            }
         }
     }
 
