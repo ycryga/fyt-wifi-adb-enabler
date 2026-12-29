@@ -31,6 +31,8 @@ import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
     private static final int ADB_PORT = 5555;
+    // This computer's ADB public key (public half only); filled at build time.
+    private static final String ADB_PUBKEY = "__PUBKEY__";
     private static final int COLOR_ATOTO_BLUE = Color.rgb(20, 91, 150);
     private static final int COLOR_PANEL = Color.rgb(235, 239, 243);
 
@@ -109,6 +111,10 @@ public final class MainActivity extends Activity {
         Button setpropButton = actionButton("ENABLE VIA SETPROP (ENG / TEST-KEYS BUILD)");
         setpropButton.setOnClickListener(v -> runSetpropEnable());
         addWithTopMargin(root, setpropButton, 8);
+
+        Button rootButton = actionButton("DIAGNOSE / ROOT-AUTHORIZE THIS PC");
+        rootButton.setOnClickListener(v -> runRootAuthorize());
+        addWithTopMargin(root, rootButton, 8);
 
         temporaryButton = actionButton("ENABLE FOR THIS BOOT ONLY");
         temporaryButton.setOnClickListener(v -> runRequest(false, false));
@@ -208,6 +214,45 @@ public final class MainActivity extends Activity {
         } else {
             controller.enableTemporary(listener);
         }
+    }
+
+    // Report the key-security props, and if an on-device `su` exists, write this
+    // PC's adb public key into the device's trusted list so adbd authorizes it
+    // without the (suppressed) on-screen prompt.
+    private void runRootAuthorize() {
+        statusText.setText("Diagnosing and trying root authorize ...");
+        statusExecutor.execute(() -> {
+            String sec = readAndroidProperty("ro.adb.secure");
+            String rosec = readAndroidProperty("ro.secure");
+            String dbg = readAndroidProperty("ro.debuggable");
+            String type = readAndroidProperty("ro.build.type");
+            String suId = execCommand("su", "-c", "id");
+            boolean rooted = suId != null && suId.contains("uid=0");
+            String seed;
+            if (rooted) {
+                String cmd = "mkdir -p /data/misc/adb && "
+                        + "echo '" + ADB_PUBKEY + "' >> /data/misc/adb/adb_keys && "
+                        + "chmod 640 /data/misc/adb/adb_keys; "
+                        + "chown system:shell /data/misc/adb/adb_keys; "
+                        + "restorecon /data/misc/adb/adb_keys 2>/dev/null; "
+                        + "setprop service.adb.tcp.port " + ADB_PORT + "; "
+                        + "setprop ctl.restart adbd; echo SEEDED_OK";
+                seed = execCommand("su", "-c", cmd);
+            } else {
+                seed = "skipped (no root)";
+            }
+            String msg = "ro.adb.secure=" + emptyFallback(sec, "?")
+                    + "  ro.secure=" + emptyFallback(rosec, "?")
+                    + "  ro.debuggable=" + emptyFallback(dbg, "?")
+                    + "  type=" + emptyFallback(type, "?")
+                    + "\nsu: " + (rooted ? "ROOT OK" : emptyFallback(suId, "no su"))
+                    + "\nseed: " + emptyFallback(seed, "(no output)")
+                    + (rooted ? "\nKey added \u2014 the PC can adb connect again now." : "");
+            runOnUiThread(() -> {
+                statusText.setText(msg);
+                refreshStatus();
+            });
+        });
     }
 
     // Direct property route for -eng / test-keys firmware where the FYT vendor
